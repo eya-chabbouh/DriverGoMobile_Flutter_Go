@@ -3,6 +3,18 @@
 import { useEffect, useState } from "react";
 import api from "@/services/api";
 
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 const BASE_URL = "http://localhost:3000";
 
 const getImage = (path?: string) => {
@@ -35,6 +47,12 @@ type Driver = {
   status: string;
   photo?: string;
 
+  // "inscription" = nouveau compte chauffeur en attente
+  // "modification" = chauffeur déjà actif qui a modifié son véhicule/profil
+  request_type?: "inscription" | "modification";
+  // id de la DriverApplication à valider/refuser (utile pour "modification")
+  application_id?: number;
+
   edges?: {
     driver_application?: DriverApplication;
   };
@@ -49,7 +67,7 @@ const DOCUMENT_FIELDS: { key: keyof DriverApplication; label: string }[] =[
   { key: "photo_cote_vehicule", label: "Véhicule (côté)" },
 ];
 
-const PAGE_SIZE = 2;
+const PAGE_SIZE = 1;
 
 export default function DriversPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -66,7 +84,7 @@ export default function DriversPage() {
     setLoading(true);
     try {
       const res = await api.get("/admin/drivers/pending");
-          console.log(res.data);
+      console.log(res.data);
 
       setDrivers(res.data);
       setPage(1); // reset to first page whenever the list is reloaded
@@ -83,20 +101,28 @@ export default function DriversPage() {
     if (page > totalPages) setPage(totalPages);
   }, [totalPages, page]);
 
-  const accept = async (id: number) => {
-    setActioningId(id);
+  const accept = async (d: Driver) => {
+    setActioningId(d.id);
     try {
-      await api.post(`/admin/drivers/${id}/accept`);
+      if (d.request_type === "modification" && d.application_id) {
+        await api.post(`/admin/vehicules/${d.application_id}/validate`);
+      } else {
+        await api.post(`/admin/drivers/${d.id}/accept`);
+      }
       await load();
     } finally {
       setActioningId(null);
     }
   };
 
-  const reject = async (id: number) => {
-    setActioningId(id);
+  const reject = async (d: Driver) => {
+    setActioningId(d.id);
     try {
-      await api.post(`/admin/drivers/${id}/reject`);
+      if (d.request_type === "modification" && d.application_id) {
+        await api.post(`/admin/vehicules/${d.application_id}/reject`);
+      } else {
+        await api.post(`/admin/drivers/${d.id}/reject`);
+      }
       await load();
     } finally {
       setActioningId(null);
@@ -104,14 +130,14 @@ export default function DriversPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-muted/30">
       {/* Header */}
-      <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <div className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto max-w-6xl px-6 py-5">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight">
             Chauffeurs en attente
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             {loading
               ? "Chargement des dossiers…"
               : `${drivers.length} dossier${drivers.length > 1 ? "s" : ""} à examiner`}
@@ -124,56 +150,60 @@ export default function DriversPage() {
         {loading && (
           <div className="grid gap-5">
             {[1, 2].map((i) => (
-              <div key={i} className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              <Skeleton key={i} className="h-64 w-full rounded-2xl" />
             ))}
           </div>
         )}
 
         {/* Empty state */}
         {!loading && drivers.length === 0 && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-20 text-center">
+          <Card className="flex flex-col items-center justify-center rounded-2xl border-dashed py-20 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               ✓
             </div>
-            <p className="text-sm font-medium text-slate-700">Aucun dossier en attente</p>
-            <p className="mt-1 text-sm text-slate-400">Les nouvelles candidatures apparaîtront ici.</p>
-          </div>
+            <p className="text-sm font-medium">Aucun dossier en attente</p>
+            <p className="mt-1 text-sm text-muted-foreground">Les nouvelles candidatures et modifications apparaîtront ici.</p>
+          </Card>
         )}
 
         {/* Drivers list */}
         <div className="grid gap-5">
           {paginatedDrivers.map((d) => {
-const app = d.edges?.driver_application;
+            const app = d.edges?.driver_application;
             const isBusy = actioningId === d.id;
+            const isModification = d.request_type === "modification";
 
             return (
-              <div
-                key={d.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
-              >
+              <Card key={`${d.request_type ?? "inscription"}-${d.id}`} className="overflow-hidden rounded-2xl transition-shadow hover:shadow-md">
                 <div className="flex flex-col gap-6 p-6 sm:flex-row">
                   {/* Identity */}
                   <div className="flex gap-4 sm:w-72 sm:shrink-0">
-                    {getImage(d.photo) ? (
-                      <img
-                        src={getImage(d.photo)!}
-                        alt={`${d.first_name} ${d.last_name}`}
-                        className="h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg font-medium text-slate-500">
+                    <Avatar className="h-16 w-16 shrink-0 border">
+                      <AvatarImage src={getImage(d.photo) ?? undefined} alt={`${d.first_name} ${d.last_name}`} />
+                      <AvatarFallback className="text-base font-medium">
                         {d.first_name?.[0]}
                         {d.last_name?.[0]}
-                      </div>
-                    )}
+                      </AvatarFallback>
+                    </Avatar>
 
                     <div className="min-w-0">
-                      <h2 className="truncate text-base font-semibold text-slate-900">
+                      <Badge
+                        variant="outline"
+                        className={
+                          isModification
+                            ? "mb-1 bg-blue-50 text-blue-700 border-blue-200"
+                            : "mb-1 bg-purple-50 text-purple-700 border-purple-200"
+                        }
+                      >
+                        {isModification ? "Modification profil" : "Nouvelle inscription"}
+                      </Badge>
+
+                      <h2 className="truncate text-base font-semibold">
                         {d.first_name} {d.last_name}
                       </h2>
                       <StatusBadge status={d.status} />
 
-                      <dl className="mt-3 space-y-1 text-sm text-slate-500">
+                      <dl className="mt-3 space-y-1 text-sm text-muted-foreground">
                         <div className="truncate">{d.email}</div>
                         <div>{d.phone}</div>
                         <div className="capitalize">{d.sexe}</div>
@@ -182,7 +212,7 @@ const app = d.edges?.driver_application;
                   </div>
 
                   {/* Details */}
-                  <div className="flex-1 border-slate-100 sm:border-l sm:pl-6">
+                  <div className="flex-1 sm:border-l sm:pl-6">
                     <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                       <Field label="Région" value={app?.region} />
                       <Field label="Gouvernorat" value={app?.gouvernorat} />
@@ -194,7 +224,7 @@ const app = d.edges?.driver_application;
 
                     {/* Documents */}
                     <div className="mt-5">
-                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Documents
                       </p>
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -206,7 +236,7 @@ const app = d.edges?.driver_application;
                               key={key}
                               type="button"
                               onClick={() => setPreview({ src, label })}
-                              className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                              className="group relative aspect-square overflow-hidden rounded-lg border bg-muted/40"
                             >
                               <img
                                 src={src}
@@ -224,24 +254,27 @@ const app = d.edges?.driver_application;
                   </div>
                 </div>
 
+                <Separator />
+
                 {/* Actions */}
-                <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3">
-                  <button
-                    onClick={() => reject(d.id)}
+                <div className="flex justify-end gap-2 bg-muted/30 px-6 py-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => reject(d)}
                     disabled={isBusy}
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-600"
                   >
                     Refuser
-                  </button>
-                  <button
-                    onClick={() => accept(d.id)}
+                  </Button>
+                  <Button
+                    onClick={() => accept(d)}
                     disabled={isBusy}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
                   >
                     {isBusy ? "Traitement…" : "Accepter"}
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -249,17 +282,18 @@ const app = d.edges?.driver_application;
         {/* Pagination */}
         {!loading && drivers.length > PAGE_SIZE && (
           <div className="mt-6 flex items-center justify-between">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               Page {page} sur {totalPages} · {drivers.length} dossiers au total
             </p>
             <div className="flex gap-2">
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ← Précédent
-              </button>
+              </Button>
 
               {Array.from({ length: totalPages }, (_, i) => i + 1)
                 .filter(
@@ -272,53 +306,51 @@ const app = d.edges?.driver_application;
                 }, [])
                 .map((n, i) =>
                   n === -1 ? (
-                    <span key={`gap-${i}`} className="px-1 text-sm text-slate-300">
+                    <span key={`gap-${i}`} className="px-1 text-sm text-muted-foreground/60">
                       …
                     </span>
                   ) : (
-                    <button
+                    <Button
                       key={n}
+                      size="sm"
+                      variant={n === page ? "default" : "outline"}
                       onClick={() => setPage(n)}
-                      className={`h-8 w-8 rounded-lg text-sm font-medium transition-colors ${
-                        n === page
-                          ? "bg-emerald-600 text-white"
-                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                      }`}
+                      className={`h-8 w-8 p-0 ${n === page ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
                     >
                       {n}
-                    </button>
+                    </Button>
                   )
                 )}
 
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Suivant →
-              </button>
+              </Button>
             </div>
           </div>
         )}
       </div>
 
       {/* Image preview modal */}
-      {preview && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6"
-          onClick={() => setPreview(null)}
-        >
-          <div className="max-h-full max-w-2xl">
-            <img
-              src={preview.src}
-              alt={preview.label}
-              className="max-h-[80vh] w-full rounded-lg object-contain"
-              onClick={(e) => e.stopPropagation()}
-            />
-            <p className="mt-2 text-center text-sm text-white">{preview.label}</p>
-          </div>
-        </div>
-      )}
+      <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent className="max-w-2xl bg-transparent border-none shadow-none p-0">
+          <DialogTitle className="sr-only">{preview?.label}</DialogTitle>
+          {preview && (
+            <div className="rounded-lg bg-background p-2">
+              <img
+                src={preview.src}
+                alt={preview.label}
+                className="max-h-[80vh] w-full rounded-lg object-contain"
+              />
+              <p className="mt-2 text-center text-sm text-muted-foreground">{preview.label}</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -326,14 +358,14 @@ const app = d.edges?.driver_application;
 function Field({ label, value }: { label: string; value?: string | number }) {
   return (
     <div>
-      <dt className="text-xs text-slate-400">{label}</dt>
-      <dd className="text-sm font-medium text-slate-700">{value || "—"}</dd>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium">{value || "—"}</dd>
     </div>
   );
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
+  const variants: Record<string, string> = {
     pending: "bg-amber-50 text-amber-700 border-amber-200",
     en_attente: "bg-amber-50 text-amber-700 border-amber-200",
     accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -341,12 +373,11 @@ function StatusBadge({ status }: { status: string }) {
   };
 
   return (
-    <span
-      className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
-        styles[status] || "bg-slate-100 text-slate-600 border-slate-200"
-      }`}
+    <Badge
+      variant="outline"
+      className={`mt-1 font-medium ${variants[status] || "bg-slate-100 text-slate-600 border-slate-200"}`}
     >
       {status}
-    </span>
+    </Badge>
   );
 }

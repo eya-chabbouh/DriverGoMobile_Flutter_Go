@@ -9,13 +9,13 @@ export default function UsersPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // 📄 PAGINATION
+  // PAGINATION
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(4);
   const [total, setTotal] = useState(0);
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
-  // 🔄 LOAD USERS
+  // LOAD USERS
   const loadUsers = async (
     roleFilter = role,
     searchValue = search,
@@ -34,10 +34,13 @@ export default function UsersPage() {
       });
 
       const allUsers = Array.isArray(res.data) ? res.data : res.data.data ?? [];
+        if (allUsers[0]) {
+          console.log(allUsers[0]);
+          console.log("Photo =", allUsers[0].photo);
+        }
+              setTotal(allUsers.length);
 
-      setTotal(allUsers.length);
-
-      // ✅ Pagination forcée côté client (le backend renvoie tout,
+      //  Pagination forcée côté client (le backend renvoie tout,
       // donc on découpe nous-mêmes selon la page courante)
       const start = (pageValue - 1) * limitValue;
       const end = start + limitValue;
@@ -53,13 +56,13 @@ export default function UsersPage() {
     loadUsers(role, search, page, limit);
   }, [page, limit]);
 
-  // 🔁 ACTIVATE / DISABLE
+  // ACTIVATE / DISABLE
   const toggleStatus = async (id: number) => {
     await api.patch(`/admin/users/${id}/status`);
     loadUsers(role, search, page, limit);
   };
 
-  // 🔍 Handlers filtre
+  //  Handlers filtre
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setPage(1);
@@ -84,52 +87,41 @@ export default function UsersPage() {
   };
 
   return (
-    <div style={{ padding: 24, background: "#f9fafb", minHeight: "100vh" }}>
+    <div className="min-h-screen bg-slate-50 p-6">
       {/* HEADER */}
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: "#111827" }}>
-          👤 Users Management
+      <div className="mb-6">
+        <h2 className="m-0 text-2xl font-bold tracking-tight text-slate-900">
+          Users Management
         </h2>
-        <p style={{ margin: "4px 0 0", color: "#6b7280", fontSize: 14 }}>
+        <p className="mt-1 text-sm text-slate-500">
           {total} utilisateur{total > 1 ? "s" : ""} au total
         </p>
       </div>
 
-      {/* 🔍 FILTER BAR */}
-      <div
-        style={{
-          display: "flex",
-          gap: 10,
-          marginBottom: 16,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <input
-          placeholder="🔍 Search (name, phone, email)..."
-          value={search}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1px solid #d1d5db",
-            width: 280,
-            fontSize: 14,
-            outline: "none",
-          }}
-        />
+      {/*  FILTER BAR */}
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full max-w-[280px]">
+          <svg
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.35 4.35a7.5 7.5 0 0012.3 12.3z" />
+          </svg>
+          <input
+            placeholder="Search (name, phone, email)..."
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+          />
+        </div>
 
         <select
           value={role}
           onChange={(e) => handleRoleChange(e.target.value)}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1px solid #d1d5db",
-            fontSize: 14,
-            background: "white",
-            cursor: "pointer",
-          }}
+          className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
         >
           <option value="">All roles</option>
           <option value="client">Client</option>
@@ -140,15 +132,7 @@ export default function UsersPage() {
         <select
           value={limit}
           onChange={(e) => handleLimitChange(Number(e.target.value))}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1px solid #d1d5db",
-            fontSize: 14,
-            background: "white",
-            cursor: "pointer",
-            marginLeft: "auto",
-          }}
+          className="ml-auto cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
         >
           <option value={4}>4 / page</option>
           <option value={10}>10 / page</option>
@@ -157,37 +141,36 @@ export default function UsersPage() {
         </select>
       </div>
 
-      {/* 📊 TABLE CARD */}
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: 12,
-          overflow: "hidden",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-          border: "1px solid #eee",
-        }}
-      >
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      {/*  TABLE CARD */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full border-collapse">
           <thead>
-            <tr style={{ background: "#111827" }}>
-              <th style={thStyle}>User</th>
-              <th style={thStyle}>Phone</th>
-              <th style={thStyle}>Role</th>
-              <th style={thStyle}>Status</th>
-              <th style={{ ...thStyle, textAlign: "right" }}>Action</th>
+            <tr className="bg-slate-900">
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">User</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Phone</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Role</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white">Disponibilité</th>
+              <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-white">Action</th>
             </tr>
           </thead>
 
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} style={emptyStyle}>
-                  Chargement...
+                <td colSpan={5} className="p-10 text-center text-sm text-slate-400">
+                  <span className="inline-flex items-center gap-2">
+                    <svg className="h-4 w-4 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                    </svg>
+                    Chargement...
+                  </span>
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={5} style={emptyStyle}>
+                <td colSpan={5} className="p-10 text-center text-sm text-slate-400">
                   Aucun utilisateur trouvé
                 </td>
               </tr>
@@ -195,134 +178,101 @@ export default function UsersPage() {
               users.map((u, idx) => (
                 <tr
                   key={u.id}
-                  style={{
-                    borderBottom:
-                      idx === users.length - 1 ? "none" : "1px solid #f0f0f0",
-                    transition: "background 0.15s",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = "#fafafa")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
+                  className={`transition-colors hover:bg-slate-50 ${
+                    idx === users.length - 1 ? "" : "border-b border-slate-100"
+                  }`}
                 >
                   {/* 👤 USER INFO */}
-                  <td style={tdStyle}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <td className="px-4 py-3 align-middle">
+                    <div className="flex items-center gap-3">
                       <img
                         src={
-                          u.image
-                            ? `http://localhost:3000${u.image}`
+                          u.photo
+                            ? u.photo.startsWith("http")
+                              ? u.photo
+                              : `http://localhost:3000${u.photo}`
                             : "/default-avatar.png"
                         }
                         alt="user"
-                        style={{
-                          width: 42,
-                          height: 42,
-                          borderRadius: "50%",
-                          objectFit: "cover",
-                          border: "2px solid #f0f0f0",
-                          flexShrink: 0,
-                        }}
+                        className="h-[42px] w-[42px] flex-shrink-0 rounded-full border-2 border-slate-100 object-cover"
                       />
-                      <div style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontWeight: 600,
-                            color: "#111827",
-                            fontSize: 14,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-900">
                           {u.first_name} {u.last_name}
                         </div>
-                        <div
-                          style={{
-                            fontSize: 12,
-                            color: "#9ca3af",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
+                        <div className="truncate text-xs text-slate-400">
                           {u.email}
                         </div>
                       </div>
                     </div>
                   </td>
 
-                  {/* 📞 PHONE */}
-                  <td style={{ ...tdStyle, color: "#4b5563", fontSize: 14 }}>
+                  {/*  PHONE */}
+                  <td className="px-4 py-3 align-middle text-sm text-slate-600">
                     {u.phone}
                   </td>
 
                   {/* 🏷 ROLE */}
-                  <td style={tdStyle}>
+                  <td className="px-4 py-3 align-middle">
                     <span
-                      style={{
-                        padding: "4px 10px",
-                        borderRadius: 20,
-                        background:
-                          u.role === "admin"
-                            ? "#f3e8ff"
-                            : u.role === "chauffeur"
-                            ? "#fff7ed"
-                            : "#f3f4f6",
-                        color:
-                          u.role === "admin"
-                            ? "#7e22ce"
-                            : u.role === "chauffeur"
-                            ? "#c2410c"
-                            : "#374151",
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        u.role === "admin"
+                          ? "bg-purple-100 text-purple-700"
+                          : u.role === "chauffeur"
+                          ? "bg-orange-100 text-orange-700"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
                     >
                       {u.role}
                     </span>
                   </td>
 
-                  {/* 🔴 STATUS */}
-                  <td style={tdStyle}>
+                  {/*  STATUS */}
+                  <td className="px-4 py-3 align-middle">
                     <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        fontSize: 13,
-                        fontWeight: 500,
-                        color: u.is_active ? "#16a34a" : "#dc2626",
-                      }}
+                      className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+                        u.is_active ? "text-green-600" : "text-red-600"
+                      }`}
                     >
                       <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: "50%",
-                          background: u.is_active ? "#16a34a" : "#dc2626",
-                        }}
+                        className={`h-2 w-2 rounded-full ${
+                          u.is_active ? "bg-green-600" : "bg-red-600"
+                        }`}
                       />
                       {u.is_active ? "Active" : "Disabled"}
                     </span>
                   </td>
-
+{/* 🟢 DISPONIBILITÉ (is_available) */}
+<td className="px-4 py-3 align-middle">
+  {u.role === "chauffeur" ? (
+    <span
+      className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+        u.is_available ? "text-emerald-600" : "text-slate-400"
+      }`}
+    >
+      <span
+        className={`h-2 w-2 rounded-full ${
+          u.is_available ? "bg-emerald-500 animate-pulse" : "bg-slate-300"
+        }`}
+      />
+      {u.is_available ? "En ligne" : "Hors ligne"}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600">
+      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      En ligne
+    </span>
+  )}
+</td>
                   {/* ⚡ ACTION */}
-                  <td style={{ ...tdStyle, textAlign: "right" }}>
+                  <td className="px-4 py-3 text-right align-middle">
                     <button
                       onClick={() => toggleStatus(u.id)}
-                      style={{
-                        padding: "6px 14px",
-                        border: "none",
-                        borderRadius: 8,
-                        cursor: "pointer",
-                        background: u.is_active ? "#fee2e2" : "#dcfce7",
-                        color: u.is_active ? "#dc2626" : "#16a34a",
-                        fontWeight: 600,
-                        fontSize: 13,
-                      }}
+                      className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition hover:opacity-80 ${
+                        u.is_active
+                          ? "bg-red-100 text-red-600"
+                          : "bg-green-100 text-green-600"
+                      }`}
                     >
                       {u.is_active ? "Disable" : "Enable"}
                     </button>
@@ -334,26 +284,25 @@ export default function UsersPage() {
         </table>
       </div>
 
-      {/* 📄 PAGINATION */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginTop: 16,
-          flexWrap: "wrap",
-          gap: 10,
-        }}
-      >
-        <span style={{ fontSize: 13, color: "#6b7280" }}>
+      {/* PAGINATION */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+        <span className="text-[13px] text-slate-500">
           Page {page} / {totalPages} {total ? `— ${total} utilisateurs` : ""}
         </span>
 
-        <div style={{ display: "flex", gap: 6 }}>
-          <button onClick={() => goToPage(1)} disabled={page === 1} style={pagBtnStyle(page === 1)}>
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => goToPage(1)}
+            disabled={page === 1}
+            className={pagBtnClass(page === 1)}
+          >
             «
           </button>
-          <button onClick={() => goToPage(page - 1)} disabled={page === 1} style={pagBtnStyle(page === 1)}>
+          <button
+            onClick={() => goToPage(page - 1)}
+            disabled={page === 1}
+            className={pagBtnClass(page === 1)}
+          >
             ‹ Préc
           </button>
 
@@ -366,19 +315,18 @@ export default function UsersPage() {
             }, [])
             .map((p, i) =>
               p === "..." ? (
-                <span key={`dots-${i}`} style={{ padding: "6px 4px", color: "#9ca3af" }}>
+                <span key={`dots-${i}`} className="px-1 py-1.5 text-slate-400">
                   …
                 </span>
               ) : (
                 <button
                   key={p}
                   onClick={() => goToPage(p)}
-                  style={{
-                    ...pagBtnStyle(false),
-                    background: p === page ? "#111827" : "#f3f4f6",
-                    color: p === page ? "white" : "#111827",
-                    fontWeight: p === page ? 700 : 400,
-                  }}
+                  className={`rounded-lg border border-slate-200 px-2.5 py-1.5 text-[13px] transition ${
+                    p === page
+                      ? "bg-slate-900 font-bold text-white"
+                      : "bg-slate-100 font-normal text-slate-900 hover:bg-slate-200"
+                  }`}
                 >
                   {p}
                 </button>
@@ -388,14 +336,14 @@ export default function UsersPage() {
           <button
             onClick={() => goToPage(page + 1)}
             disabled={page === totalPages}
-            style={pagBtnStyle(page === totalPages)}
+            className={pagBtnClass(page === totalPages)}
           >
             Suiv ›
           </button>
           <button
             onClick={() => goToPage(totalPages)}
             disabled={page === totalPages}
-            style={pagBtnStyle(page === totalPages)}
+            className={pagBtnClass(page === totalPages)}
           >
             »
           </button>
@@ -405,37 +353,11 @@ export default function UsersPage() {
   );
 }
 
-// 🎨 Styles réutilisables
-const thStyle: React.CSSProperties = {
-  padding: "12px 16px",
-  color: "white",
-  fontSize: 12,
-  fontWeight: 600,
-  textAlign: "left",
-  textTransform: "uppercase",
-  letterSpacing: 0.5,
-};
-
-const tdStyle: React.CSSProperties = {
-  padding: "12px 16px",
-  verticalAlign: "middle",
-};
-
-const emptyStyle: React.CSSProperties = {
-  textAlign: "center",
-  padding: 40,
-  color: "#9ca3af",
-  fontSize: 14,
-};
-
-function pagBtnStyle(disabled: boolean): React.CSSProperties {
-  return {
-    padding: "6px 10px",
-    borderRadius: 8,
-    border: "1px solid #e5e7eb",
-    background: disabled ? "#f9fafb" : "#f3f4f6",
-    color: disabled ? "#d1d5db" : "#111827",
-    cursor: disabled ? "not-allowed" : "pointer",
-    fontSize: 13,
-  };
+//  Helper de style réutilisable pour les boutons de pagination
+function pagBtnClass(disabled: boolean): string {
+  return `rounded-lg border border-slate-200 px-2.5 py-1.5 text-[13px] transition ${
+    disabled
+      ? "cursor-not-allowed bg-slate-50 text-slate-300"
+      : "cursor-pointer bg-slate-100 text-slate-900 hover:bg-slate-200"
+  }`;
 }

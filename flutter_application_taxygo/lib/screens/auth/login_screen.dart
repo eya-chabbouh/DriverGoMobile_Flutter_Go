@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/api_config.dart';
@@ -19,6 +20,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool isLoading = false;
   bool obscure = true;
+
+  String? accountMessage;
+  bool showAccountMessage = false;
+
+  Timer? resetTimer;
 
   Future<void> login() async {
     if (emailController.text.isEmpty || passwordController.text.isEmpty) {
@@ -40,39 +46,94 @@ class _LoginScreenState extends State<LoginScreen> {
         }),
       );
 
-      if (!mounted) return;
-
       final data = jsonDecode(response.body);
 
+      if (!mounted) return;
+
+      //  LOGIN SUCCESS
       if (response.statusCode == 200) {
         final prefs = await SharedPreferences.getInstance();
 
-        // 💾 SAVE TOKEN + ROLE
         await prefs.setString("token", data["token"]);
-        await prefs.setString("role", data["user"]["role"].toString());
+        await prefs.setString("role", data["user"]["role"]);
         await prefs.setInt("user_id", data["user"]["id"]);
+
+        setState(() {
+          showAccountMessage = false;
+          accountMessage = null;
+        });
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("Connexion réussie 🚕"),
+            content: Text("Connexion réussie"),
             backgroundColor: Colors.green,
           ),
         );
 
-        // 🚀 REDIRECTION SELON ROLE
         if (data["user"]["role"] == "client") {
           Navigator.pushReplacementNamed(context, "/home_client");
         } else {
           Navigator.pushReplacementNamed(context, "/home_driver");
         }
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(data["error"] ?? "Erreur login"),
-            backgroundColor: Colors.red,
-          ),
-        );
+
+        return;
       }
+
+      //  ERROR HANDLING
+      final message = data["message"] ?? data["error"] ?? "Erreur login";
+      final code = data["code"];
+
+      if (code != null) {
+        String msg;
+
+        switch (code) {
+          // 🔴 COMPTE USER
+          case "ACCOUNT_DISABLED":
+            msg = "Compte désactivé par l'administrateur";
+            break;
+
+          case "ACCOUNT_PENDING":
+            msg = "Votre compte est en attente de validation";
+            break;
+
+          case "ACCOUNT_REJECTED":
+            msg = "Votre compte a été refusé par l'administrateur";
+            break;
+
+          // 🚗 CHAUFFEUR
+          case "DRIVER_PENDING":
+            msg = "Votre dossier chauffeur est en attente de validation";
+            break;
+
+          case "DRIVER_REJECTED":
+            msg = "Votre dossier chauffeur a été refusé";
+            break;
+
+          default:
+            msg = message;
+        }
+
+        setState(() {
+          accountMessage = msg;
+          showAccountMessage = true;
+        });
+
+        resetTimer?.cancel();
+        resetTimer = Timer(const Duration(seconds: 3), () {
+          if (!mounted) return;
+
+          setState(() {
+            showAccountMessage = false;
+            accountMessage = null;
+          });
+        });
+
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -86,6 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    resetTimer?.cancel();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
@@ -98,182 +160,99 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight:
-                  MediaQuery.of(context).size.height -
-                  MediaQuery.of(context).padding.top -
-                  MediaQuery.of(context).padding.bottom,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Logo / badge
+          child: Column(
+            children: [
+              const SizedBox(height: 80),
+
+              const Icon(
+                Icons.local_taxi_rounded,
+                size: 60,
+                color: Colors.amber,
+              ),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                "Taxy Go",
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              // 🔥 MESSAGE
+              if (showAccountMessage)
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 15),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(18),
+                    color: Colors.amber.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.amber),
                   ),
-                  child: const Icon(
-                    Icons.local_taxi_rounded,
-                    color: Colors.amber,
-                    size: 34,
-                  ),
-                ),
-
-                const SizedBox(height: 28),
-
-                const Text(
-                  "Taxy Go",
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: Color(0xFF1A1A1A),
+                  child: Text(
+                    accountMessage ?? "",
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
 
-                const SizedBox(height: 6),
+              const SizedBox(height: 20),
 
-                Text(
-                  "Connectez-vous pour continuer",
-                  style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
-                ),
+              TextField(
+                controller: emailController,
+                decoration: const InputDecoration(labelText: "Email"),
+              ),
 
-                const SizedBox(height: 36),
+              const SizedBox(height: 12),
 
-                _buildField(
-                  controller: emailController,
-                  label: "Email",
-                  icon: Icons.email_outlined,
-                ),
-
-                const SizedBox(height: 16),
-
-                _buildField(
-                  controller: passwordController,
-                  label: "Mot de passe",
-                  icon: Icons.lock_outline_rounded,
-                  obscureText: obscure,
+              TextField(
+                controller: passwordController,
+                obscureText: obscure,
+                decoration: InputDecoration(
+                  labelText: "Mot de passe",
                   suffixIcon: IconButton(
                     icon: Icon(
-                      obscure
-                          ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      color: Colors.grey.shade500,
+                      obscure ? Icons.visibility_off : Icons.visibility,
                     ),
                     onPressed: () {
                       setState(() => obscure = !obscure);
                     },
                   ),
                 ),
+              ),
 
-                const SizedBox(height: 28),
+              const SizedBox(height: 25),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: isLoading ? null : login,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber,
-                      foregroundColor: Colors.black,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: isLoading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.black,
-                            ),
-                          )
-                        : const Text(
-                            "Se connecter",
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : login,
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text("Se connecter"),
                 ),
+              ),
 
-                const SizedBox(height: 20),
+              const SizedBox(height: 15),
 
-                Center(
-                  child: TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterChoiceScreen(),
-                        ),
-                      );
-                    },
-                    child: RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 14,
-                        ),
-                        children: const [
-                          TextSpan(text: "Pas de compte ? "),
-                          TextSpan(
-                            text: "Créer un compte",
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const RegisterChoiceScreen(),
                     ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-              ],
-            ),
+                  );
+                },
+                child: const Text("Créer un compte"),
+              ),
+            ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    bool obscureText = false,
-    Widget? suffixIcon,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscureText,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Colors.grey.shade500, size: 20),
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade200),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade200),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Colors.amber, width: 1.6),
         ),
       ),
     );

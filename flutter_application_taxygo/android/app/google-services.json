@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "726621992108",
+    "project_id": "taxigopushnotif",
+    "storage_bucket": "taxigopushnotif.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:726621992108:android:f7fd89ce67a574788b9b09",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_taxygo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDthe63I2z9cLyf4D7mQel65bhG5USngZI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

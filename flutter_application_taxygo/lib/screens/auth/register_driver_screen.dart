@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../config/api_config.dart';
+import 'login_screen.dart';
 
 class RegisterDriverScreen extends StatefulWidget {
   const RegisterDriverScreen({super.key});
@@ -24,21 +25,17 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
   final password = TextEditingController();
   final confirmPassword = TextEditingController();
 
+  final region = TextEditingController();
+  final gouvernorat = TextEditingController();
   final delegation = TextEditingController();
+
+  final marque = TextEditingController();
   final modele = TextEditingController();
   final immatriculation = TextEditingController();
   final annee = TextEditingController();
 
   String sexe = "homme";
   DateTime? selectedDate;
-
-  String? selectedRegion;
-  String? selectedGouv;
-  String? selectedCar;
-
-  final regions = ["Nord", "Centre", "Sud"];
-  final gouvernorats = ["Tunis", "Nabeul", "Sousse"];
-  final cars = ["Toyota", "Kia", "Hyundai"];
 
   final picker = ImagePicker();
 
@@ -123,10 +120,10 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
       request.fields['date_naissance'] = DateFormat(
         'yyyy-MM-dd',
       ).format(selectedDate!);
-      request.fields['region'] = selectedRegion ?? "";
-      request.fields['gouvernorat'] = selectedGouv ?? "";
+      request.fields['region'] = region.text;
+      request.fields['gouvernorat'] = gouvernorat.text;
       request.fields['delegation'] = delegation.text;
-      request.fields['marque_vehicule'] = selectedCar ?? "";
+
       request.fields['modele_vehicule'] = modele.text;
       request.fields['annee_vehicule'] = annee.text;
       request.fields['immatriculation'] = immatriculation.text;
@@ -150,7 +147,10 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Inscription réussie 🚕")));
-        Navigator.pop(context);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+        );
       } else {
         final res = await response.stream.bytesToString();
         ScaffoldMessenger.of(
@@ -279,18 +279,10 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
               isActive: step >= 1,
               content: Column(
                 children: [
-                  dropdown(
-                    "Région",
-                    regions,
-                    selectedRegion,
-                    (v) => setState(() => selectedRegion = v),
-                  ),
-                  dropdown(
-                    "Gouvernorat",
-                    gouvernorats,
-                    selectedGouv,
-                    (v) => setState(() => selectedGouv = v),
-                  ),
+                  text(region, "Région"),
+
+                  text(gouvernorat, "Gouvernorat"),
+
                   text(delegation, "Délégation"),
                 ],
               ),
@@ -301,14 +293,12 @@ class _RegisterDriverScreenState extends State<RegisterDriverScreen> {
               isActive: step >= 2,
               content: Column(
                 children: [
-                  dropdown(
-                    "Marque",
-                    cars,
-                    selectedCar,
-                    (v) => setState(() => selectedCar = v),
-                  ),
-                  text(modele, "Modèle"),
-                  text(annee, "Année"),
+                  text(marque, "Marque véhicule"),
+
+                  text(modele, "Modèle véhicule"),
+
+                  text(annee, "Année véhicule"),
+
                   text(immatriculation, "Immatriculation"),
                 ],
               ),

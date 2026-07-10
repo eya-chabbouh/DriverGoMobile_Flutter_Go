@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/auth/login_screen.dart';
 
-// 👉 pages à créer après
 import 'screens/home/client_home_screen.dart';
 import 'screens/home/driver_home_screen.dart';
 
@@ -20,10 +19,10 @@ class TaxyGo extends StatelessWidget {
 
       theme: ThemeData(primarySwatch: Colors.amber, useMaterial3: true),
 
-      // 🚀 START APP
+      //  START APP
       home: const LoginScreen(),
 
-      // 🚕 ROUTES APP (IMPORTANT)
+      //  ROUTES APP (IMPORTANT)
       routes: {
         "/login": (_) => const LoginScreen(),
 

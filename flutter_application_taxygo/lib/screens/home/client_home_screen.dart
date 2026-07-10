@@ -1,218 +1,292 @@
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
-class ClientHomeScreen extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../client/client_history_screen.dart';
+import '../../config/api_config.dart';
+import '../client/client_profile_screen.dart';
+import '../client/reservation_screen.dart';
+import '../client/client_notifications_screen.dart';
+
+class ClientHomeScreen extends StatefulWidget {
   const ClientHomeScreen({super.key});
+
+  @override
+  State<ClientHomeScreen> createState() => _ClientHomeScreenState();
+}
+
+class _ClientHomeScreenState extends State<ClientHomeScreen> {
+  int unreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    loadUnreadCount();
+  }
+
+  Future<void> loadUnreadCount() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final userId = prefs.getInt("user_id");
+
+    if (userId == null) return;
+
+    final response = await http.get(
+      Uri.parse(
+        "${ApiConfig.baseUrl}/notifications/unread-count?user_id=$userId",
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+
+      setState(() {
+        unreadCount = data["count"] ?? 0;
+      });
+    }
+  }
 
   Future<void> _logout(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear(); // 🔒 supprime token, role, user_id...
+
+    await prefs.clear();
 
     if (!context.mounted) return;
 
     Navigator.pushNamedAndRemoveUntil(context, "/login", (route) => false);
   }
 
-  Future<void> _confirmLogout(BuildContext context) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Déconnexion"),
-        content: const Text("Voulez-vous vraiment vous déconnecter ?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Annuler"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Déconnexion"),
-          ),
-        ],
-      ),
-    );
+  Future<int?> getClientId() async {
+    final prefs = await SharedPreferences.getInstance();
 
-    if (confirm == true && context.mounted) {
-      _logout(context);
-    }
+    return prefs.getInt("user_id");
+  }
+
+  void openProfile(BuildContext context) {
+    Navigator.push(
+      context,
+
+      MaterialPageRoute(builder: (_) => const ClientProfileScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
+
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFAFAFA),
-        elevation: 0,
         automaticallyImplyLeading: false,
+
+        elevation: 0,
+
+        backgroundColor: const Color(0xFFFAFAFA),
+
         title: const Text(
           "Accueil",
-          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black),
+
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
+
         actions: [
+          // 🔔 NOTIFICATIONS AVEC BADGE
+          Stack(
+            children: [
+              IconButton(
+                icon: const Icon(
+                  Icons.notifications_rounded,
+
+                  color: Colors.orange,
+                ),
+
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+
+                    MaterialPageRoute(
+                      builder: (_) => const ClientNotificationsScreen(),
+                    ),
+                  );
+
+                  // actualiser compteur
+
+                  loadUnreadCount();
+                },
+              ),
+
+              if (unreadCount > 0)
+                Positioned(
+                  right: 8,
+
+                  top: 8,
+
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+
+                      shape: BoxShape.circle,
+                    ),
+
+                    child: Text(
+                      unreadCount.toString(),
+
+                      style: const TextStyle(
+                        color: Colors.white,
+
+                        fontSize: 11,
+
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          // 👤 PROFILE
+          IconButton(
+            icon: const Icon(Icons.person_rounded, color: Colors.blue),
+
+            onPressed: () => openProfile(context),
+          ),
+
+          // 🚪 LOGOUT
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: Colors.black87),
-            tooltip: "Déconnexion",
-            onPressed: () => _confirmLogout(context),
+
+            onPressed: () => _logout(context),
           ),
-          const SizedBox(width: 8),
         ],
       ),
+
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
+
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+
             children: [
-              // Carte de bienvenue
               Container(
                 width: double.infinity,
+
                 padding: const EdgeInsets.all(20),
+
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Colors.blue, Color(0xFF1565C0)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
                   ),
+
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Row(
+
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.person_rounded,
+                    Text(
+                      "Bienvenue 👋",
+
+                      style: TextStyle(
                         color: Colors.white,
-                        size: 28,
+
+                        fontSize: 20,
+
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Bienvenue 👋",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            "Où souhaitez-vous aller aujourd'hui ?",
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
+
+                    SizedBox(height: 5),
+
+                    Text(
+                      "Où souhaitez-vous aller aujourd'hui ?",
+
+                      style: TextStyle(color: Colors.white70),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 25),
 
-              // Bouton principal : réserver une course
               Material(
                 color: Colors.white,
+
                 borderRadius: BorderRadius.circular(18),
+
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () {
-                    // TODO: naviguer vers l'écran de réservation
+                  onTap: () async {
+                    final id = await getClientId();
+
+                    if (id == null) return;
+
+                    Navigator.push(
+                      context,
+
+                      MaterialPageRoute(
+                        builder: (_) => ReservationScreen(clientId: id),
+                      ),
+                    );
                   },
+
                   child: Container(
                     padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.grey.shade200),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
+
+                    child: const Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.local_taxi_rounded,
-                            color: Colors.blue,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Text(
-                            "Réserver une course",
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 16,
-                          color: Colors.grey.shade400,
+                        Icon(Icons.local_taxi, color: Colors.blue),
+
+                        SizedBox(width: 15),
+
+                        Text(
+                          "Réserver une course",
+
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
+              const SizedBox(height: 20),
 
-              const SizedBox(height: 28),
+              Material(
+                color: Colors.white,
 
-              Text(
-                "Vos courses récentes",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
-                ),
-              ),
+                borderRadius: BorderRadius.circular(18),
 
-              const SizedBox(height: 14),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
 
-              // Placeholder en attendant le vrai contenu
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.history_rounded,
-                      size: 40,
-                      color: Colors.grey.shade300,
+                      MaterialPageRoute(
+                        builder: (_) => const ClientHistoryScreen(),
+                      ),
+                    );
+                  },
+
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+
+                    child: const Row(
+                      children: [
+                        Icon(Icons.history, color: Colors.blue),
+
+                        SizedBox(width: 15),
+
+                        Text(
+                          "Historique de mes courses",
+
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      "Aucune course pour le moment",
-                      style: TextStyle(color: Colors.grey.shade500),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],

@@ -17,15 +17,17 @@ export default function LoginPage() {
         email,
         password,
       });
+     console.log("Réponse complète:", res.data); 
 
       const user = res.data.user;
       const token = res.data.token;
+console.log("Token extrait:", token); 
 
-      // 💾 save token
+      //  save token
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
 
-      // 🚨 check role admin
+      //  check role admin
       if (user.role === "admin") {
         router.push("/admin");
       } else {
